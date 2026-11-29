@@ -372,6 +372,9 @@ with col_lang:
         st.session_state["idioma"] = idioma_sel
         st.rerun()
 
+if st.session_state["idioma"] == "qu":
+    st.caption("Quechua · Traducción preliminar")
+
 # Parámetros técnicos guardados en desplegable discreto
 with st.expander("Ajustes técnicos (horizonte, histórico, altitud, MAE)"):
     modo = st.radio("Fuente temporal", ["Pronóstico actual", "Fechas pasadas (histórico)"], horizontal=True)

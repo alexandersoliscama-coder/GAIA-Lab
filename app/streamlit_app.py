@@ -196,7 +196,7 @@ TEXTOS = {
         "opt_no": "No, estuve allí y no vi",
         "opt_nose": "No pude comprobarlo",
         "btn_guardar": "Guardar observación",
-        "guardado_ok": "Observación guardada para calibrar el modelo.",
+        "guardado_ok": "Observación guardada para comparar el pronóstico con lo que pasó.",
         "mapa_titulo": "Mapa de temperatura mínima (3 km)",
     },
     "qu": {
@@ -511,6 +511,22 @@ if st.session_state["vista"] == "decisiones":
             f"Pastoreo ({dec2['fecha_manana']}): {destino} (≈ {dec2['alt_sugerida']:.0f} m)"
         )
         st.link_button("Compartir por WhatsApp", f"https://wa.me/?text={quote(mensaje)}")
+
+    with st.expander("¿Qué tan confiable es?"):
+        st.markdown(
+            "**Umbrales del cobertizo.** El aviso por helada usa 0 °C (Senamhi–FAO). "
+            "El umbral preventivo es una adaptación. El enfriamiento por temperatura y viento "
+            "se compara con los percentiles locales p90 y p97, calculados en seco con "
+            "111 noches de los datos oficiales de entrenamiento (febrero a junio de 2024)."
+        )
+        st.markdown(
+            "**Lluvia.** La lluvia acumulada de las últimas 24 horas se informa aparte "
+            "como un factor que puede agravar el frío."
+        )
+        st.markdown(
+            "**Error en temperatura.** Pendiente de incorporar la métrica de validación "
+            "del modelo final."
+        )
 
     # Mapa espacial directamente en la primera pantalla
     mostrar_mapa(res_heladas, recursos, t["mapa_titulo"])

@@ -6,6 +6,7 @@ import csv
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -498,6 +499,18 @@ if st.session_state["vista"] == "decisiones":
         """,
         unsafe_allow_html=True,
     )
+
+    if modo == "Pronóstico actual":
+        zona = dec2["zona_recomendada"]
+        destino = t[zona] if zona else dec2["decision"]
+        mensaje = (
+            f"Ganado Protegido | {sector}\n"
+            f"Noche: {dec1['ventana_noche']} (hora de Lima)\n"
+            f"Qué hacer: {titulo1}\n"
+            f"Mínima prevista: {dec1['tmin_noche']:.1f} °C a las {dec1['hora_critica']}\n"
+            f"Pastoreo ({dec2['fecha_manana']}): {destino} (≈ {dec2['alt_sugerida']:.0f} m)"
+        )
+        st.link_button("Compartir por WhatsApp", f"https://wa.me/?text={quote(mensaje)}")
 
     # Mapa espacial directamente en la primera pantalla
     mostrar_mapa(res_heladas, recursos, t["mapa_titulo"])

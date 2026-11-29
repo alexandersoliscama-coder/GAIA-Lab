@@ -4,7 +4,7 @@ Solo invoca las funciones lógicas definidas en app/motor.py.
 """
 import csv
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -26,6 +26,7 @@ from motor import (
     evaluar_riesgo_quema_sector,
     obtener_gfs_seguro,
     obtener_precipitacion_sectores,
+    planificar_semana_pastoreo,
     predecir,
     recomendar_pastoreo_sector,
 )
@@ -248,9 +249,11 @@ def clasificar_nivel(texto: str) -> str:
     return "verde"
 
 
-def ejecutar_calculo(recursos, sector, modo, horas, f_ini, f_fin, alt_min, alt_max, mae_nocturno):
+def ejecutar_calculo(recursos, sector, horas, f_ini, f_fin, alt_min, alt_max, mae_nocturno, fecha_semana):
+    # La última noche de la vista semanal termina a las 07:00 del día siguiente.
+    horas_gfs = horas + 32 if horas == 168 else horas or 48
     X, times, fuente = obtener_gfs_seguro(
-        forecast_hours=horas or 48,
+        forecast_hours=horas_gfs,
         start_date=str(f_ini) if f_ini else None,
         end_date=str(f_fin) if f_fin else None,
     )
@@ -259,6 +262,13 @@ def ejecutar_calculo(recursos, sector, modo, horas, f_ini, f_fin, alt_min, alt_m
 
     Xw, times_w = make_windows(X, times)
     Y = predecir(Xw, times_w, recursos)
+    semana = planificar_semana_pastoreo(
+        Y, times_w, recursos["static"], sector, fecha_semana, alt_min=alt_min, alt_max=alt_max,
+    )
+    if horas == 168:
+        # Mantener el horizonte elegido en las tarjetas, la curva y el mapa.
+        limite = horas + 2  # Dos horas pasadas para las ventanas de entrada.
+        X, Y, times_w = X[:limite], Y[:limite], times_w[:limite]
 
     res_heladas = analizar_heladas(Y, times_w, recursos["static"], alt_min=alt_min, alt_max=alt_max)
     dec1 = evaluar_cobertizo_sector(
@@ -291,6 +301,7 @@ def ejecutar_calculo(recursos, sector, modo, horas, f_ini, f_fin, alt_min, alt_m
         "dec2": dec2,
         "dec3": dec3,
         "comp": comp,
+        "semana": semana,
     }
 
 
@@ -383,11 +394,13 @@ with st.expander("Ajustes técnicos (horizonte, histórico, altitud, MAE)"):
     mae_nocturno = st.number_input("MAE nocturno (°C)", 0.0, 6.0, 0.0, 0.1)
 
 # Ejecuta solo cuando cambian parámetros (así navegar entre pantallas es instantáneo)
-clave_params = (sector, modo, horas, str(f_ini), str(f_fin), alt_min, alt_max, mae_nocturno)
+hoy_lima = datetime.now(timezone(timedelta(hours=-5))).date()
+fecha_semana = f_ini or hoy_lima + timedelta(days=1)
+clave_params = (sector, modo, horas, str(f_ini), str(f_fin), alt_min, alt_max, mae_nocturno, fecha_semana)
 if st.session_state.get("ultima_clave") != clave_params:
     with st.spinner("Calculando pronóstico a 3 km..."):
         st.session_state["resultado"] = ejecutar_calculo(
-            recursos, sector, modo, horas, f_ini, f_fin, alt_min, alt_max, mae_nocturno
+            recursos, sector, horas, f_ini, f_fin, alt_min, alt_max, mae_nocturno, fecha_semana
         )
         st.session_state["ultima_clave"] = clave_params
 
@@ -507,26 +520,39 @@ elif st.session_state["vista"] == "pronostico_7d":
     subvista = st.radio("Vista", ["Pronóstico", "Mapa"], horizontal=True, label_visibility="collapsed")
 
     if subvista == "Pronóstico":
-        fechas_dt = pd.to_datetime(comp["fechas_lima"], errors="coerce")
-        df_dias = pd.DataFrame({"fecha_dt": fechas_dt, "t_ia": comp["t_ia"]}).dropna()
-        if not df_dias.empty:
-            df_dias["dia"] = df_dias["fecha_dt"].dt.date
-            resumen = df_dias.groupby("dia")["t_ia"].agg(["min", "max"]).reset_index()
-            idx_mas_frio = resumen["min"].idxmin()
-            for i, fila in resumen.iterrows():
-                clase = "gp-day-row gp-day-cold" if i == idx_mas_frio else "gp-day-row"
-                marca = " ❄️ Más frío" if i == idx_mas_frio else ""
-                st.markdown(
-                    f"""
-                    <div class="{clase}">
-                        <div><b>{fila['dia'].strftime('%d/%m')}</b>{marca}</div>
-                        <div>Mín: <b>{fila['min']:.1f} °C</b> · Máx: {fila['max']:.1f} °C</div>
+        st.caption("La helada de cada noche se evalúa de 18:00 a 07:00 del día siguiente (hora de Lima).")
+        fechas_dt = pd.DatetimeIndex(comp["fechas_lima"])
+        temperaturas = pd.Series(comp["t_ia"], index=fechas_dt.date)
+        extremos = temperaturas.groupby(level=0).agg(["min", "max"])
+        for dia in res["semana"]:
+            fecha = dia["fecha"]
+            pastoreo = dia["pastoreo"]
+            helada = dia["helada_noche"]
+            etiqueta = " · Orientativo" if dia["orientativo"] else ""
+            if pastoreo is None:
+                destino = "Sin datos suficientes"
+            elif pastoreo["zona_recomendada"] is None:
+                destino = "Sector base"
+            else:
+                destino = t[pastoreo["zona_recomendada"]]
+            helada_txt = "Sin datos suficientes" if helada is None else ("Sí" if helada else "No")
+            temperatura = ""
+            if fecha in extremos.index:
+                fila = extremos.loc[fecha]
+                temperatura = f'Mín: {fila["min"]:.1f} °C · Máx: {fila["max"]:.1f} °C'
+            st.markdown(
+                f"""
+                <div class="gp-day-row">
+                    <div>
+                        <b>{fecha.strftime('%d/%m')}{etiqueta}</b><br>
+                        Pastoreo: <b>{destino}</b><br>
+                        ¿Helada esa noche? <b>{helada_txt}</b><br>
+                        {temperatura}
                     </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-        else:
-            st.line_chart(pd.DataFrame({"IA 3 km (°C)": comp["t_ia"]}, index=comp["fechas_lima"]))
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
     else:
         mostrar_mapa(res_heladas, recursos, t["mapa_titulo"])
 

@@ -1,5 +1,5 @@
 """
-Interfaz móvil-first en Streamlit para Ganado Protegido.
+Interfaz de Alpaka para celular y escritorio.
 Solo invoca las funciones lógicas definidas en app/motor.py.
 """
 import csv
@@ -32,9 +32,12 @@ from motor import (
     recomendar_pastoreo_sector,
 )
 
+APP_NAME = "Alpaka"
+TEAM_NAME = "GAIA LAB"
+
 # 1) SIEMPRE debe ser la primera llamada de Streamlit
 st.set_page_config(
-    page_title="Ganado Protegido · GAIA Lab",
+    page_title=f"{APP_NAME} · {TEAM_NAME}",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -57,10 +60,18 @@ CSS = """
         }
         .gp-decisions {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+            grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+            grid-template-areas:
+                "pastoreo cobertizo"
+                "pastoreo quema";
             gap: 1rem;
+            align-items: start;
         }
         .gp-decisions .gp-card { margin-bottom: 0; }
+        .gp-card-cobertizo { grid-area: cobertizo; }
+        .gp-card-pastoreo { grid-area: pastoreo; align-self: stretch; }
+        .gp-card-quema { grid-area: quema; }
+        .gp-card-pastoreo .gp-decision { font-size: 1.6rem; }
         .gp-week {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -82,9 +93,15 @@ CSS = """
         line-height: 1.2;
     }
     .gp-banner p {
-        font-size: 0.85rem;
+        font-size: 0.9rem;
         margin: 0.25rem 0 0 0;
+        color: #FAF7F0;
+    }
+    .gp-credit {
+        display: block;
+        margin-top: 0.45rem;
         color: #DCE9DF;
+        font-size: 0.76rem;
     }
     .gp-warn {
         background: #FCD262;
@@ -101,6 +118,9 @@ CSS = """
         border-radius: 14px;
         padding: 1rem 1.05rem;
         margin-bottom: 0.9rem;
+    }
+    .gp-card-pastoreo {
+        border-top: 4px solid #135B2B;
     }
     .gp-card-title {
         font-size: 0.82rem;
@@ -135,7 +155,7 @@ CSS = """
     }
     .gp-zones {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.55rem;
         margin-top: 0.65rem;
     }
@@ -144,6 +164,16 @@ CSS = """
         border-radius: 10px;
         padding: 0.65rem;
         font-size: 0.82rem;
+    }
+    .gp-zone-recomendada {
+        outline: 2px solid #487D54;
+        outline-offset: -2px;
+    }
+    .gp-zone-tag {
+        display: block;
+        margin-bottom: 0.35rem;
+        color: #135B2B;
+        font-weight: 700;
     }
     .gp-zone-box strong {
         display: block;
@@ -184,8 +214,7 @@ st.markdown(CSS, unsafe_allow_html=True)
 # 3) Diccionario bilingüe base (revisar traducción Quechua Áncash con hablantes locales)
 TEXTOS = {
     "es": {
-        "titulo": "Ganado Protegido 🦙🌲",
-        "subtitulo": "Decisiones diarias para cuidar el ganado · 3 km",
+        "subtitulo": "Pronóstico para cuidar el ganado",
         "sector": "Sector",
         "aviso_cache": "Mostrando datos de respaldo local (sin conexión en vivo).",
         "t1_etiqueta": "1. Cobertizo esta noche",
@@ -218,7 +247,6 @@ TEXTOS = {
         "mapa_titulo": "Mapa de temperatura mínima (3 km)",
     },
     "qu": {
-        "titulo": "Ganado Protegido 🦙🌲",
         "subtitulo": "Uywakuna qawananpaq yuyaykuna · 3 km",
         "sector": "Llaqta / Sector",
         "aviso_cache": "Ñawpaq waqaychasqa datokunata rikuchkan (mana internetwan).",
@@ -366,8 +394,9 @@ t = TEXTOS[st.session_state["idioma"]]
 st.markdown(
     f"""
     <div class="gp-banner">
-        <h1>{t["titulo"]}</h1>
+        <h1>{APP_NAME}</h1>
         <p>{t["subtitulo"]}</p>
+        <small class="gp-credit">Desarrollado por {TEAM_NAME}</small>
     </div>
     """,
     unsafe_allow_html=True,
@@ -429,6 +458,10 @@ if st.session_state.get("ultima_clave") != clave_params:
 res = st.session_state["resultado"]
 dec1, dec2, dec3 = res["dec1"], res["dec2"], res["dec3"]
 comp, res_heladas = res["comp"], res["res_heladas"]
+fechas = comp["fechas_lima"]
+periodo = f"{fechas.min():%d/%m/%Y %H:%M} a {fechas.max():%d/%m/%Y %H:%M}"
+etiqueta_periodo = "Pronóstico" if modo == "Pronóstico actual" else "Consulta histórica"
+st.caption(f"{etiqueta_periodo} · {periodo} (hora de Lima)")
 
 # Aviso amarillo si viene de respaldo/caché
 if "cache" in res["fuente"].lower() or "respaldo" in res["fuente"].lower():
@@ -446,7 +479,7 @@ if st.session_state["vista"] == "decisiones":
         else ""
     )
     cobertizo_html = f"""
-<div class="gp-card">
+<div class="gp-card gp-card-cobertizo">
     <div class="gp-card-title">{t["t1_etiqueta"]}</div>
     <span class="gp-pill gp-pill-{niv1}">{pill1}</span>
     <div class="gp-decision">{titulo1}</div>
@@ -457,16 +490,26 @@ if st.session_state["vista"] == "decisiones":
 """
 
     # Tarjeta 2: Pastoreo
-    def _bloque_zona(titulo_z, z):
-        if z is None:
-            return f'<div class="gp-zone-box"><strong>{titulo_z}</strong>{t["sin_zona"]}</div>'
-        hel = "Sí" if z["helada_madrugada"] else "No"
+    zona_elegida = dec2.get("zona_recomendada")
+    titulo_pastoreo = dec2["decision"]
+    if zona_elegida and st.session_state["idioma"] == "es":
+        titulo_pastoreo = f"Pastorea en {t[zona_elegida]}"
+
+    def _bloque_zona(clave, zona):
+        titulo_zona = t[clave]
+        if zona is None:
+            return f'<div class="gp-zone-box"><strong>{titulo_zona}</strong>{t["sin_zona"]}</div>'
+        helada = "Sí" if zona["helada_madrugada"] else "No"
+        recomendada = clave == zona_elegida
+        clase = "gp-zone-recomendada" if recomendada else ""
+        marca = '<span class="gp-zone-tag">Recomendada</span>' if recomendada else ""
         return (
-            f'<div class="gp-zone-box">'
-            f'<strong>{titulo_z} ({z["altura_m"]:.0f} m)</strong>'
-            f'Mín: <b>{z["tmin_madrugada"]:.1f} °C</b><br>'
-            f'Día: {z["tmedia_dia"]:.1f} °C<br>'
-            f'Helada: {hel}'
+            f'<div class="gp-zone-box {clase}">'
+            f'<strong>{titulo_zona} ({zona["altura_m"]:.0f} m)</strong>'
+            f'{marca}'
+            f'Mínima de madrugada: <b>{zona["tmin_madrugada"]:.1f} °C</b><br>'
+            f'Promedio durante el día: {zona["tmedia_dia"]:.1f} °C<br>'
+            f'Helada prevista: {helada}'
             f'</div>'
         )
 
@@ -474,15 +517,16 @@ if st.session_state["vista"] == "decisiones":
     if "zona_alta" in dec2 and "zona_baja" in dec2:
         zonas_html = (
             '<div class="gp-zones">'
-            + _bloque_zona(t["zona_alta"], dec2["zona_alta"])
-            + _bloque_zona(t["zona_baja"], dec2["zona_baja"])
+            + _bloque_zona("zona_alta", dec2["zona_alta"])
+            + _bloque_zona("zona_baja", dec2["zona_baja"])
             + "</div>"
         )
 
     pastoreo_html = f"""
-<div class="gp-card">
+<div class="gp-card gp-card-pastoreo">
     <div class="gp-card-title">{t["t2_etiqueta"]}</div>
-    <div class="gp-decision">{dec2["decision"]} (~{dec2["alt_sugerida"]:.0f} m)</div>
+    <div class="gp-decision">{titulo_pastoreo}</div>
+    <div class="gp-meta">📍 Zona recomendada a {dec2["alt_sugerida"]:.0f} m</div>
     <div class="gp-meta">{dec2["motivo"]}</div>
     {zonas_html}
 </div>
@@ -493,7 +537,7 @@ if st.session_state["vista"] == "decisiones":
     titulo3 = t["t3_evitar"] if niv3 == "rojo" else (t["t3_precaucion"] if niv3 == "ambar" else t["t3_seguro"])
     viento_kmh = dec3["v_13"] * 3.6
     quema_html = f"""
-<div class="gp-card">
+<div class="gp-card gp-card-quema">
     <div class="gp-card-title">{t["t3_etiqueta"]}</div>
     <span class="gp-pill gp-pill-{niv3}">{dec3["nivel"]}</span>
     <div class="gp-decision">{titulo3}</div>
@@ -504,6 +548,10 @@ if st.session_state["vista"] == "decisiones":
 
     tarjetas = "".join(tarjeta.strip() for tarjeta in (cobertizo_html, pastoreo_html, quema_html))
     st.markdown(f'<div class="gp-decisions">{tarjetas}</div>', unsafe_allow_html=True)
+
+    if st.button(t["btn_7d"], type="primary", use_container_width=True):
+        st.session_state["vista"] = "pronostico_7d"
+        st.rerun()
 
     with st.expander(t["ver_porque"]):
         c_g1, c_g2 = st.columns(2)
@@ -519,7 +567,7 @@ if st.session_state["vista"] == "decisiones":
         zona = dec2["zona_recomendada"]
         destino = t[zona] if zona else dec2["decision"]
         mensaje = (
-            f"Ganado Protegido | {sector}\n"
+            f"{APP_NAME} | {sector}\n"
             f"Noche: {dec1['ventana_noche']} (hora de Lima)\n"
             f"Qué hacer: {titulo1}\n"
             f"Mínima prevista: {dec1['tmin_noche']:.1f} °C a las {dec1['hora_critica']}\n"
@@ -547,9 +595,6 @@ if st.session_state["vista"] == "decisiones":
     mostrar_mapa(res_heladas, recursos, t["mapa_titulo"])
 
     # Botones de navegación inferior
-    if st.button(t["btn_7d"], type="primary", use_container_width=True):
-        st.session_state["vista"] = "pronostico_7d"
-        st.rerun()
     if st.button(t["btn_comprobar"], type="secondary", use_container_width=True):
         st.session_state["vista"] = "comprobar"
         st.rerun()

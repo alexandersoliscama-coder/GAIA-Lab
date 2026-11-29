@@ -35,7 +35,7 @@ from motor import (
 # 1) SIEMPRE debe ser la primera llamada de Streamlit
 st.set_page_config(
     page_title="Ganado Protegido · GAIA Lab",
-    layout="centered",
+    layout="wide",
     initial_sidebar_state="collapsed",
 )
 
@@ -49,6 +49,24 @@ CSS = """
     }
     header[data-testid="stHeader"] {
         background: transparent;
+    }
+    @media (min-width: 960px) {
+        .block-container {
+            max-width: 1240px !important;
+            padding-inline: 2.5rem !important;
+        }
+        .gp-decisions {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+            gap: 1rem;
+        }
+        .gp-decisions .gp-card { margin-bottom: 0; }
+        .gp-week {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+        .gp-week .gp-day-row { margin-bottom: 0; }
     }
     .gp-banner {
         background: #135B2B;
@@ -427,19 +445,16 @@ if st.session_state["vista"] == "decisiones":
         if dec1["lluvia_24h_max"] >= 1.0
         else ""
     )
-    st.markdown(
-        f"""
-        <div class="gp-card">
-            <div class="gp-card-title">{t["t1_etiqueta"]}</div>
-            <span class="gp-pill gp-pill-{niv1}">{pill1}</span>
-            <div class="gp-decision">{titulo1}</div>
-            <div class="gp-meta">🌡️ Mínima esperada: <b>{dec1["tmin_noche"]:.1f} °C</b> a las <b>{dec1["hora_critica"]}</b></div>
-            <div class="gp-meta">📍 {dec1["altitud_m"]:.0f} m · {dec1["ventana_noche"]}</div>
-            {lluvia_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    cobertizo_html = f"""
+<div class="gp-card">
+    <div class="gp-card-title">{t["t1_etiqueta"]}</div>
+    <span class="gp-pill gp-pill-{niv1}">{pill1}</span>
+    <div class="gp-decision">{titulo1}</div>
+    <div class="gp-meta">🌡️ Mínima esperada: <b>{dec1["tmin_noche"]:.1f} °C</b> a las <b>{dec1["hora_critica"]}</b></div>
+    <div class="gp-meta">📍 {dec1["altitud_m"]:.0f} m · {dec1["ventana_noche"]}</div>
+    {lluvia_html}
+</div>
+"""
 
     # Tarjeta 2: Pastoreo
     def _bloque_zona(titulo_z, z):
@@ -464,17 +479,31 @@ if st.session_state["vista"] == "decisiones":
             + "</div>"
         )
 
-    st.markdown(
-        f"""
-        <div class="gp-card">
-            <div class="gp-card-title">{t["t2_etiqueta"]}</div>
-            <div class="gp-decision">{dec2["decision"]} (~{dec2["alt_sugerida"]:.0f} m)</div>
-            <div class="gp-meta">{dec2["motivo"]}</div>
-            {zonas_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    pastoreo_html = f"""
+<div class="gp-card">
+    <div class="gp-card-title">{t["t2_etiqueta"]}</div>
+    <div class="gp-decision">{dec2["decision"]} (~{dec2["alt_sugerida"]:.0f} m)</div>
+    <div class="gp-meta">{dec2["motivo"]}</div>
+    {zonas_html}
+</div>
+"""
+
+    # Tarjeta 3: Riesgo de quema
+    niv3 = clasificar_nivel(dec3["nivel"])
+    titulo3 = t["t3_evitar"] if niv3 == "rojo" else (t["t3_precaucion"] if niv3 == "ambar" else t["t3_seguro"])
+    viento_kmh = dec3["v_13"] * 3.6
+    quema_html = f"""
+<div class="gp-card">
+    <div class="gp-card-title">{t["t3_etiqueta"]}</div>
+    <span class="gp-pill gp-pill-{niv3}">{dec3["nivel"]}</span>
+    <div class="gp-decision">{titulo3}</div>
+    <div class="gp-meta">💧 Humedad: <b>{dec3["hr_13"]:.0f}%</b> · 💨 Viento: <b>{viento_kmh:.0f} km/h</b></div>
+    <div class="gp-meta">☀️ {dec3["dias_secos"]} días secos · Evaluado {dec3["hora_eval"]}</div>
+</div>
+"""
+
+    tarjetas = "".join(tarjeta.strip() for tarjeta in (cobertizo_html, pastoreo_html, quema_html))
+    st.markdown(f'<div class="gp-decisions">{tarjetas}</div>', unsafe_allow_html=True)
 
     with st.expander(t["ver_porque"]):
         c_g1, c_g2 = st.columns(2)
@@ -485,23 +514,6 @@ if st.session_state["vista"] == "decisiones":
             index=comp["fechas_lima"],
         )
         st.line_chart(df_comp)
-
-    # Tarjeta 3: Riesgo de quema
-    niv3 = clasificar_nivel(dec3["nivel"])
-    titulo3 = t["t3_evitar"] if niv3 == "rojo" else (t["t3_precaucion"] if niv3 == "ambar" else t["t3_seguro"])
-    viento_kmh = dec3["v_13"] * 3.6
-    st.markdown(
-        f"""
-        <div class="gp-card">
-            <div class="gp-card-title">{t["t3_etiqueta"]}</div>
-            <span class="gp-pill gp-pill-{niv3}">{dec3["nivel"]}</span>
-            <div class="gp-decision">{titulo3}</div>
-            <div class="gp-meta">💧 Humedad: <b>{dec3["hr_13"]:.0f}%</b> · 💨 Viento: <b>{viento_kmh:.0f} km/h</b></div>
-            <div class="gp-meta">☀️ {dec3["dias_secos"]} días secos · Evaluado {dec3["hora_eval"]}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
     if modo == "Pronóstico actual":
         zona = dec2["zona_recomendada"]
@@ -556,6 +568,7 @@ elif st.session_state["vista"] == "pronostico_7d":
         fechas_dt = pd.DatetimeIndex(comp["fechas_lima"])
         temperaturas = pd.Series(comp["t_ia"], index=fechas_dt.date)
         extremos = temperaturas.groupby(level=0).agg(["min", "max"])
+        filas_semana = []
         for dia in res["semana"]:
             fecha = dia["fecha"]
             pastoreo = dia["pastoreo"]
@@ -572,19 +585,17 @@ elif st.session_state["vista"] == "pronostico_7d":
             if fecha in extremos.index:
                 fila = extremos.loc[fecha]
                 temperatura = f'Mín: {fila["min"]:.1f} °C · Máx: {fila["max"]:.1f} °C'
-            st.markdown(
-                f"""
-                <div class="gp-day-row">
-                    <div>
-                        <b>{fecha.strftime('%d/%m')}{etiqueta}</b><br>
-                        Pastoreo: <b>{destino}</b><br>
-                        ¿Helada esa noche? <b>{helada_txt}</b><br>
-                        {temperatura}
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            filas_semana.append(
+                f"""<div class="gp-day-row">
+    <div>
+        <b>{fecha.strftime('%d/%m')}{etiqueta}</b><br>
+        Pastoreo: <b>{destino}</b><br>
+        ¿Helada esa noche? <b>{helada_txt}</b><br>
+        {temperatura}
+    </div>
+</div>"""
             )
+        st.markdown(f'<div class="gp-week">{"".join(filas_semana)}</div>', unsafe_allow_html=True)
     else:
         mostrar_mapa(res_heladas, recursos, t["mapa_titulo"])
 

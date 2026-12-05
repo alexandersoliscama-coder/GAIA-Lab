@@ -23,5 +23,10 @@ Validación oficial = sección 9 del notebook de validación. Entre corridas sep
 | Suavizado temporal de predicciones | 0.4377 | 0.4576 | | descartado (empeora) |
 | NetH (3 armónicos de la hora), solo V2 | | 0.4619 (control 0.4576; mezcla 0.4648) | mix3: 0.49197 | adoptado |
 | Peso x2 al viento y red w=128 (PC, métrica local) | | | | descartados |
-
-Mejor envío: submission_mix3 = 0.25 base + 0.25 residual + 0.50 NetH, Public Score 0.49197.
+| Media móvil exponencial de pesos (EMA) | +0.0004 | +0.0001 | | descartado (dentro del ruido) |
+| Peso x3 a las horas evaluadas (00, 03, ... 21 UTC) | -0.0015 | -0.0052 | | descartado (empeora) |
+| Pesos de mezcla por variable (RH, T, U, V) | | | | descartado (sin ganancia) |
+| Recorte físico de RH a [0, 100] | +0.0001 | | | descartado (ruido) |
+| Calibración alfa de la corrección | +0.0015 | +0.0010 | | descartado (inestable entre cortes) |
+| Corrida final reproducible (35 redes, mezcla 0.25/0.25/0.50; V1/V2 con 1 sem. por familia) | 0.4524 | 0.4685 | 0.49197 (idéntico al mix3) | adoptado: notebook, pesos y stats de la misma corrida (PR #20) |
+Mejor envío: submission_mix3 = 0.25 base + 0.25 residual + 0.50 NetH, Public Score 0.49197. Reproducido sin cambios por train/submission_notebook.ipynb (Public Score 0.49197), con pesos y stats de esa misma corrida en models/.

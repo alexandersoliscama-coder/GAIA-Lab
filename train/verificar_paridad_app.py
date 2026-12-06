@@ -99,14 +99,10 @@ def main():
         Y_ia = predecir(Xw, tw, recursos)
         t_168 = time.perf_counter() - t2
 
-        sector = list(SECTORES_PUNA.keys())[0]
-        hel = analizar_heladas(Y_ia, tw, recursos["static"], sector)
-        comp = comparar_gfs_vs_ia(X_gfs, Y_ia, recursos["static"], sector)
+        hel = analizar_heladas(Y_ia, tw, recursos["static"])
+        resumen_hel = {k: round(float(v), 2) for k, v in hel.items() if np.isscalar(v)}
         print(f"\nFlujo app ({len(Xw)} h de gfs_cache.npz): {t_168:.2f} s | salida {Y_ia.shape} {Y_ia.dtype}")
-        print(
-            f"  Sector {sector}: T_min={hel['t_min_sector']:.2f} °C | "
-            f"celdas_helada={hel['celdas_helada']} | T_gfs={comp['t_min_gfs']:.2f} °C"
-        )
+        print(f"  Resumen heladas dominio puna: {resumen_hel}")
 
     print("\nOK: paridad verificada (Δ < 1e-5) y flujo de la app operativo.")
 

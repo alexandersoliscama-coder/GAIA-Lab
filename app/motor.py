@@ -528,19 +528,19 @@ def recomendar_pastoreo_sector(Y, times, static, sector_nombre, alt_min=3800.0, 
         score_abajo = (0 if cand_abajo["sin_helada"] else 1, cand_abajo["chill_dia_medio"])
         if score_arriba <= score_abajo:
             decision = "Pastorea en ladera alta"
-            elegido = cand_arriba
+            elegido, zona_recomendada = cand_arriba, "zona_alta"
             razon = _razon(cand_arriba, cand_abajo, "baja")
         else:
             decision = "Baja el ganado en la puna"
-            elegido = cand_abajo
+            elegido, zona_recomendada = cand_abajo, "zona_baja"
             razon = _razon(cand_abajo, cand_arriba, "alta")
     elif cand_arriba:
         decision = "Pastorea en ladera alta"
-        elegido = cand_arriba
+        elegido, zona_recomendada = cand_arriba, "zona_alta"
         razon = "única franja disponible dentro del rango de puna seleccionado"
     elif cand_abajo:
         decision = "Baja el ganado en la puna"
-        elegido = cand_abajo
+        elegido, zona_recomendada = cand_abajo, "zona_baja"
         razon = "única franja disponible dentro del rango de puna seleccionado"
     else:
         decision = "Mantén pastoreo en sector base"
@@ -552,6 +552,7 @@ def recomendar_pastoreo_sector(Y, times, static, sector_nombre, alt_min=3800.0, 
             "chill_dia_medio": float(chill_dia_medio.mean()),
             "sin_helada": not bool(tuvo_helada_mad.any()),
         }
+        zona_recomendada = None
         razon = "sin gradiente altitudinal significativo en celdas vecinas dentro del rango"
 
     return {
@@ -560,12 +561,42 @@ def recomendar_pastoreo_sector(Y, times, static, sector_nombre, alt_min=3800.0, 
         "alt_base": alt_base,
         "alt_sugerida": elegido["altura_m"],
         "decision": decision,
+        "zona_recomendada": zona_recomendada,
         "zona_alta": cand_arriba,
         "zona_baja": cand_abajo,
         "motivo": f"Para mañana {fecha_str} (07:00–17:00): ir hacia ~{elegido['altura_m']:.0f} m ({razon}; T° media diurna {elegido['tmedia_dia']:.1f} °C).",
         "aviso_resolucion": "Cautela: celdas de 3 km (resolución efectiva WRF ~20 km / 7Δx; Skamarock, 2004); quebradas estrechas pueden variar.",
         "evidencia": "Provisional · Reglas físicas de inversión y enfriamiento (Clements et al., 2003; Pulgar Vidal, 2014)",
     }
+
+
+def planificar_semana_pastoreo(Y, times, static, sector_nombre, fecha_inicio, alt_min=3800.0, alt_max=4800.0):
+    """Reutiliza las decisiones del sector para siete días en hora de Lima."""
+    indices = {a_datetime_lima(t): i for i, t in enumerate(times)}
+    semana = []
+    for desplazamiento in range(7):
+        fecha = fecha_inicio + timedelta(days=desplazamiento)
+        medianoche = datetime.combine(fecha, datetime.min.time())
+        dia = [indices.get(medianoche + timedelta(hours=h)) for h in range(18)]
+        noche = [indices.get(medianoche + timedelta(hours=h)) for h in range(18, 32)]
+        pastoreo = None
+        helada_noche = None
+        if None not in dia:
+            pastoreo = recomendar_pastoreo_sector(
+                Y[dia], times[dia], static, sector_nombre, alt_min=alt_min, alt_max=alt_max,
+            )
+        if None not in noche:
+            cobertizo = evaluar_cobertizo_sector(
+                Y[noche], times[noche], static, sector_nombre, alt_min=alt_min, alt_max=alt_max,
+            )
+            helada_noche = cobertizo["tmin_noche"] <= 0.0
+        semana.append({
+            "fecha": fecha,
+            "orientativo": desplazamiento >= 3,
+            "pastoreo": pastoreo,
+            "helada_noche": helada_noche,
+        })
+    return semana
 
 
 # ---------------------------------------------------------------------------

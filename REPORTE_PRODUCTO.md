@@ -1,9 +1,12 @@
-# Reporte del producto · GAIA Lab
+# Reporte del producto: Alpaka
+
 Pronóstico de montaña a 3 km para apoyar el resguardo nocturno y la planificación del pastoreo en la puna.
 
 > **Plantilla.** Copia este archivo a la raíz del repositorio de tu equipo y responde cada sección. Sé breve y concreto: 1 a 2 párrafos por pregunta, con números donde puedas. El jurado lo lee durante la preselección.
 
-**Integrantes:** Yeremi Alexander Camacho Solís, Álvaro Rodrigo Ayon Chinga, Joseph Alí Huamanyauri Hernandez, Gabriel Dimas Gordillo Rodríguez**Producto:** [link al aplicativo o "se ejecuta en local, ver README"]
+**Integrantes:** Yeremi Alexander Camacho Solís, Álvaro Rodrigo Ayon Chinga, Joseph Alí Huamanyauri Hernandez, Gabriel Dimas Gordillo Rodríguez
+
+**Producto:** Alpaka (se ejecuta en local, ver README).
 **Video pitch:** [link]
 
 ---
@@ -28,11 +31,13 @@ Validamos con **corte temporal**, nunca mezclando fechas: V1 entrena con datos a
 
 El producto está dirigido a criadores de alpacas y ovinos de la puna. Antes de anochecer, el criador decide si resguarda el ganado en el cobertizo. Por la mañana, elige dónde llevarlo a pastar. Si considera quemar pastos, necesita saber si el fuego podría salirse de control. La app estima ese riesgo con los datos de las 13:00, hora de Lima, y la tarjeta de cobertizo ya muestra la hora prevista de la temperatura mínima. Una mala decisión puede dejar al ganado expuesto al frío, hacerle perder tiempo al mover los animales o dañar los pastos si el fuego se propaga.
 
-**Lo que pidió el familiar.** En la consulta inicial, un familiar de un integrante pidió saber dónde pastorear para poder bajar el ganado si se espera una helada en la parte alta. El equipo propone incluir en el aviso la zona, el día y la acción sugerida.
+**Lo que pidió el familiar.** En la consulta inicial, un familiar de un integrante pidió saber dónde llevar el ganado si se espera una helada en la parte alta. También pidió recibir avisos con una semana de anticipación por SMS o WhatsApp. Está pendiente una entrevista directa con un criador.
 
 ## 3. ¿Cuál es la propuesta de valor del producto?
 
-Por la tarde, el criador puede consultar si conviene resguardar el ganado esa noche y a qué ladera llevarlo al día siguiente, con el motivo de cada recomendación y un pronóstico en celdas de 3 km por lado, frente a los 27 km del GFS. Para el horizonte de siete días, la app muestra la curva de temperatura y el mapa de mínimas.
+Alpaka traduce el pronóstico a decisiones para el criador. Indica si conviene usar el cobertizo esa noche, dónde pastorear al día siguiente y qué riesgo hay de que se propague una quema. La comparación entre la pampa alta y la quebrada baja muestra las temperaturas, la helada prevista y el motivo de la recomendación. El pronóstico del modelo se muestra en celdas de 3 km por lado, frente a los aproximadamente 27 km del GFS.
+
+En la vista «Ver próximos 7 días», el criador puede consultar la zona sugerida para pastorear y el pronóstico de helada nocturna de cada fecha cuando hay datos suficientes. Desde la app también puede abrir WhatsApp con un mensaje preparado para compartir el pronóstico del sector.
 
 ## 4. ¿Por qué tu producto es diferente a algo usual?
 
@@ -50,6 +55,6 @@ Además, la aplicación muestra la comparación directa entre el pronóstico gru
 
 ## 6. Limitaciones y próximos pasos
 
-El sistema tiene cuatro limitaciones principales: primero, aunque entrega celdas de **3 km**, la resolución efectiva del downscaling desde GFS (~27 km) es menor que el espaciado de grilla (del orden de `~20 km` o `7Δx`, Skamarock, 2004), por lo que quebradas estrechas pueden variar localmente; segundo, los percentiles `p90`/`p97` del índice de enfriamiento están calibrados con **111 noches entre febrero y junio de 2024**, sin cubrir julio ni agosto; tercero, la lluvia usada para el agravante de 24 h y los días secos proviene directamente del GFS (~27 km) y no del modelo neuronal; y cuarto, a nivel de producto, las recomendaciones cubren solo **esta noche y mañana**, mientras que el criador solicitó avisos con una semana de anticipación.
-La app aún no envía avisos por SMS o WhatsApp.
-Como próximos pasos, proponemos validar en campo los umbrales provisionales (margen ámbar de `2 °C`, `10` días secos y franjas altitudinales de pastoreo) junto a criadores de Áncash, extender la calibración de percentiles a un año completo e incorporar alertas tempranas con horizonte de 7 días.
+El viento presentó el mayor error normalizado (**0,60 en U y 0,72 en V**, frente a **0,37 en humedad relativa y 0,435 en temperatura**). El modelo subestimó la humedad relativa entre **1 y 3 puntos porcentuales** y, en el análisis horario, presentó un error bajo a las **00:00 UTC**. Los ajustes en las mezclas de redes, la calibración y el entrenamiento ensayados no superaron el puntaje público de **0,49197**. En Alpaka, la grilla de **3 km** puede pasar por alto variaciones en quebradas estrechas (resolución efectiva de unos **20 km** según la referencia de **7Δx**, Skamarock, 2004). Los percentiles locales de enfriamiento se estimaron con **111 noches de febrero a junio de 2024** y la lluvia acumulada y los días secos se calculan con datos del GFS (~27 km). Los días 4 a 7 son orientativos y compartir por WhatsApp requiere que el usuario envíe el mensaje.
+
+A partir de la sugerencia del mentor Corcuera, se propone evaluar un enfoque de superresolución inspirado en el artículo base: una **ConvLSTM con una rama de elevación y una función de pérdida ponderada por región**, junto con entradas dinámicas para el viento, como su rapidez y el ascenso orográfico. Se mantiene el modelo de la entrega final porque estos cambios requerirían reentrenar, generar un nuevo envío y volver a integrar el modelo en la app. Para Alpaka quedan como próximos pasos la validación en campo con criadores de Áncash, la ampliación de la calibración a otras épocas del año y el envío automático de avisos.

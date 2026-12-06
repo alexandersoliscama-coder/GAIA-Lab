@@ -100,7 +100,7 @@ def main():
         t_168 = time.perf_counter() - t2
 
         hel = analizar_heladas(Y_ia, tw, recursos["static"])
-        resumen_hel = {k: round(float(v), 2) for k, v in hel.items() if np.isscalar(v)}
+        resumen_hel = {k: round(float(v), 2) for k, v in hel.items() if isinstance(v, (int, float, np.number))}
         print(f"\nFlujo app ({len(Xw)} h de gfs_cache.npz): {t_168:.2f} s | salida {Y_ia.shape} {Y_ia.dtype}")
         print(f"  Resumen heladas dominio puna: {resumen_hel}")
 

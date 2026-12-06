@@ -1,4 +1,4 @@
-﻿# Bitácora
+# Bitácora
 
 Validación oficial = sección 9 del notebook de validación. Entre corridas separadas hay ruido de ~0.01 en V1 y V2.
 
@@ -28,5 +28,11 @@ Validación oficial = sección 9 del notebook de validación. Entre corridas sep
 | Pesos de mezcla por variable (RH, T, U, V) | | | | descartado (sin ganancia) |
 | Recorte físico de RH a [0, 100] | +0.0001 | | | descartado (ruido) |
 | Calibración alfa de la corrección | +0.0015 | +0.0010 | | descartado (inestable entre cortes) |
+| Receta de entrenamiento: lr 1e-3 (2 sem.) | -0.0014 | -0.0027 | | descartado |
+| Receta de entrenamiento: lr 4e-3 (2 sem.) | -0.0032 | -0.0026 | | descartado |
+| Receta de entrenamiento: lote 64 con lr 3e-3 (2 sem.) | -0.0011 | -0.0059 | | descartado |
+| Receta de entrenamiento: weight decay 1e-3 (2 sem.) | +0.0000 | +0.0000 | | descartado (sin efecto) |
+| Receta de entrenamiento: ruido gaussiano 0.05 en la entrada (2 sem.) | -0.0004 | -0.0017 | | descartado |
+| Receta de entrenamiento: ancho 32 en lugar de 64 (2 sem.) | -0.0066 | -0.0152 | | descartado (empeora) |
 | Corrida final reproducible (35 redes, mezcla 0.25/0.25/0.50; V1/V2 con 1 sem. por familia) | 0.4524 | 0.4685 | 0.49197 (idéntico al mix3) | adoptado: notebook, pesos y stats de la misma corrida (PR #20) |
 Mejor envío: submission_mix3 = 0.25 base + 0.25 residual + 0.50 NetH, Public Score 0.49197. Reproducido sin cambios por train/submission_notebook.ipynb (Public Score 0.49197), con pesos y stats de esa misma corrida en models/.

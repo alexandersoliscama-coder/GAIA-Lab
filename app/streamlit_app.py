@@ -322,6 +322,23 @@ def obtener_modelo_en_cache():
     return cargar_recursos()
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def obtener_pronostico_base(_recursos, horas_gfs, f_ini_str, f_fin_str):
+    X, times, fuente = obtener_gfs_seguro(
+        forecast_hours=horas_gfs,
+        start_date=f_ini_str,
+        end_date=f_fin_str,
+    )
+    Xw, times_w = make_windows(X, times)
+    Y = predecir(Xw, times_w, _recursos)
+    return X, Y, times_w, fuente
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def obtener_precipitacion_en_cache(forecast_hours):
+    return obtener_precipitacion_sectores(forecast_hours=forecast_hours)
+
+
 def clasificar_nivel(texto: str) -> str:
     s = (texto or "").upper()
     if "ROJO" in s or "ALTO" in s or "CRÍT" in s or "CRIT" in s:
@@ -334,16 +351,14 @@ def clasificar_nivel(texto: str) -> str:
 def ejecutar_calculo(recursos, sector, horas, f_ini, f_fin, alt_min, alt_max, mae_nocturno, fecha_semana):
     # La última noche de la vista semanal termina a las 07:00 del día siguiente.
     horas_gfs = horas + 32 if horas == 168 else horas or 48
-    X, times, fuente = obtener_gfs_seguro(
-        forecast_hours=horas_gfs,
-        start_date=str(f_ini) if f_ini else None,
-        end_date=str(f_fin) if f_fin else None,
+    X, Y, times_w, fuente = obtener_pronostico_base(
+        recursos,
+        horas_gfs,
+        str(f_ini) if f_ini else None,
+        str(f_fin) if f_fin else None,
     )
-    precip_dict = obtener_precipitacion_sectores(forecast_hours=horas or 48)
+    precip_dict = obtener_precipitacion_en_cache(horas or 48)
     precip_sector = precip_dict.get(sector)
-
-    Xw, times_w = make_windows(X, times)
-    Y = predecir(Xw, times_w, recursos)
     semana = planificar_semana_pastoreo(
         Y, times_w, recursos["static"], sector, fecha_semana, alt_min=alt_min, alt_max=alt_max,
     )
@@ -522,12 +537,24 @@ with st.expander("Ajustes técnicos"):
 hoy_lima = datetime.now(timezone(timedelta(hours=-5))).date()
 fecha_semana = f_ini or hoy_lima + timedelta(days=1)
 clave_params = (sector, modo, horas, str(f_ini), str(f_fin), alt_min, alt_max, mae_nocturno, fecha_semana)
+clave_gfs = (modo, horas, str(f_ini), str(f_fin))
 if st.session_state.get("ultima_clave") != clave_params:
-    with contenido, st.spinner("Calculando pronóstico a 3 km..."):
+    es_carga_gfs = st.session_state.get("ultima_clave_gfs") != clave_gfs
+    msg_espera = (
+        "Calculando pronóstico a 3 km con el ensamble (35 modelos). "
+        "La primera carga puede tardar ~30–60 s; cambiar de sector será inmediato..."
+        if es_carga_gfs
+        else "Actualizando sector..."
+    )
+    from time import perf_counter
+    t0 = perf_counter()
+    with contenido, st.spinner(msg_espera):
         st.session_state["resultado"] = ejecutar_calculo(
             recursos, sector, horas, f_ini, f_fin, alt_min, alt_max, mae_nocturno, fecha_semana
         )
         st.session_state["ultima_clave"] = clave_params
+        st.session_state["ultima_clave_gfs"] = clave_gfs
+    print(f"[GAIA] {sector} | {perf_counter() - t0:.2f} s", flush=True)
 
 with contenido:
     res = st.session_state["resultado"]

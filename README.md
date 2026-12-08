@@ -4,7 +4,7 @@
 
 ## 👥 Integrantes
 
-* Yeremi Alexander Camacho Solís
+* Yeremi Alexander Camacho Solis
 * Gabriel Dimas Gordillo Rodríguez 
 * Joseph Alí Huamanyauri Hernández
 * Álvaro Rodrigo Ayon Chinga

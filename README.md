@@ -70,9 +70,12 @@ GAIA-Lab/
 ├── data/
 │   └── static.npz
 └── models/
-    ├── modelo.pt
-    ├── stats.npz
-    └── chill_percentiles.npz
+    ├── base/                  # 10 semillas (Net, semillas 42–51)
+    ├── residual/              # 15 semillas (NetR, semillas 42–56)
+    ├── h/                     # 10 semillas (NetH, semillas 57–66)
+    ├── stats.pt               # Normalización y corrección horaria
+    ├── chill_percentiles.npz  # Percentiles históricos locales de frío
+    └── MODELOS.md             # Especificación técnica del ensamble
 ```
 *(Los pesos y estadísticas del modelo en `models/` ya vienen incluidos en el repositorio).*
 
@@ -93,7 +96,9 @@ La interfaz se abrirá automáticamente en tu navegador en `http://localhost:850
 ## Estructura del proyecto
 
 * `app/streamlit_app.py`: Interfaz web interactiva en Streamlit (tarjetas de decisión, comparación GFS vs. IA y mapas espaciales).
-* `app/motor.py`: Lógica agroclimática y cálculo de umbrales (Senamhi-FAO, Nixon-Smith / FAO-56, Fosberg, ETCCDI y Pulgar Vidal).
+* `app/modelo_gaia.py`: Carga e inferencia del ensamble neuronal final (`0.25 × Base + 0.25 × Residual + 0.50 × NetH`, 35 redes en `float32`).
+* `app/motor.py`: Lógica agroclimática, conexión con `modelo_gaia.py` y cálculo de umbrales (Senamhi-FAO, Nixon-Smith / FAO-56, Fosberg, ETCCDI y Pulgar Vidal).
 * `app/gfs_forecast.py`: Descarga y construcción de ventanas temporales del pronóstico GFS desde Open-Meteo.
-* `models/`: Pesos del modelo neuronal (`modelo.pt`), normalización (`stats.npz`) y percentiles históricos locales (`chill_percentiles.npz`).
+* `models/`: Pesos finales entrenados en `train/submission_notebook.ipynb` (Public Score **0.49197** en Kaggle): 10 modelos en `models/base/`, 15 en `models/residual/`, 10 en `models/h/`, estadísticas de normalización y corrección horaria (`stats.pt`), percentiles históricos locales (`chill_percentiles.npz`) y documentación en `models/MODELOS.md`.
+* `train/`: Notebook de entrenamiento del ensamble (`submission_notebook.ipynb`) y verificación de paridad contra `submission.csv` (`verificar_paridad_app.py`).
 * `data/`: Grilla estática topográfica (`static.npz`, descargada desde Kaggle).

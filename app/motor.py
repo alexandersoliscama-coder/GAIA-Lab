@@ -15,8 +15,6 @@ import numpy as np
 import pandas as pd
 import requests
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
 
 APP = Path(__file__).resolve().parent
 RAIZ = APP.parent
@@ -36,92 +34,40 @@ SECTORES_PUNA = {
 
 
 # ---------------------------------------------------------------------------
-# 1. ARQUITECTURA Y CARGA ÚNICA DEL MODELO
+# 1. CARGA ?NICA DEL ENSAMBLE FINAL (modelo_gaia.py) E INFERENCIA A 3 KM
 # ---------------------------------------------------------------------------
-class Net(nn.Module):
-    def __init__(self, w=64):
-        super().__init__()
-        self.enc = nn.Sequential(
-            nn.Conv2d(14, w, 3, padding=1), nn.GELU(),
-            nn.Conv2d(w, w, 3, padding=1), nn.GELU(),
-        )
-        self.static = nn.Parameter(torch.zeros(1, 8, 70, 35))
-        self.dec = nn.Sequential(
-            nn.Conv2d(w + 9, w, 3, padding=1), nn.GELU(),
-            nn.Conv2d(w, w, 3, padding=1), nn.GELU(),
-            nn.Conv2d(w, 4, 1),
-        )
-
-    def forward(self, x, h, grid, dem):
-        B = x.shape[0]
-        x = x.permute(0, 1, 4, 2, 3).reshape(B, 12, 17, 13)
-        ang = 2 * np.pi * h / 24
-        hh = torch.stack([torch.sin(ang), torch.cos(ang)], 1)[..., None, None].expand(B, 2, 17, 13)
-        f = self.enc(torch.cat([x, hh], 1))
-        f = F.grid_sample(f, grid.expand(B, -1, -1, -1), align_corners=True)
-        f = torch.cat([f, dem.expand(B, -1, -1, -1), self.static.expand(B, -1, -1, -1)], 1)
-        return self.dec(f).permute(0, 2, 3, 1)
+from modelo_gaia import cargar_modelos, predecir as _predecir_gaia, resumen as resumen_modelos
 
 
-def cargar_recursos(ruta_static=None, ruta_modelo=None, ruta_stats=None):
-    """Carga una sola vez pesos, estadísticas de normalización y grilla estática."""
+def cargar_recursos(ruta_static=None, ruta_modelos=None, ruta_stats=None):
+    """Carga una sola vez el ensamble final (35 redes), static.npz y percentiles de fr?o."""
     ruta_static = Path(ruta_static or (RAIZ / "data" / "static.npz"))
-    ruta_modelo = Path(ruta_modelo or (RAIZ / "models" / "modelo.pt"))
-    ruta_stats = Path(ruta_stats or (RAIZ / "models" / "stats.npz"))
-    ruta_chill = RAIZ / "models" / "chill_percentiles.npz"
+    dir_modelos = Path(ruta_modelos or (RAIZ / "models"))
+    ruta_stats = Path(ruta_stats or (dir_modelos / "stats.pt"))
+    ruta_chill = dir_modelos / "chill_percentiles.npz"
 
     if not ruta_static.exists():
-        raise FileNotFoundError(f"No se encontró {ruta_static}. Descarga la data de Kaggle en data/.")
-    if not ruta_modelo.exists():
-        raise FileNotFoundError(f"No se encontró {ruta_modelo}.")
-    if not ruta_stats.exists():
-        raise FileNotFoundError(f"No se encontró {ruta_stats}.")
+        raise FileNotFoundError(f"No se encontr? {ruta_static}. Descarga la data de Kaggle en data/.")
 
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
     static = dict(np.load(ruta_static))
-    stats = np.load(ruta_stats)
-
-    glat = static.get("gfs_lats", GFS_LATS)
-    glon = static.get("gfs_lons", GFS_LONS)
-    wlat, wlon = static["wrf_lats"], static["wrf_lons"]
-    LAT, LON = np.meshgrid(wlat, wlon, indexing="ij")
-    gy = (LAT - glat[0]) / (glat[-1] - glat[0]) * 2 - 1
-    gx = (LON - glon[0]) / (glon[-1] - glon[0]) * 2 - 1
-    grid_t = torch.tensor(np.stack([gx, gy], -1)[None], dtype=torch.float32, device=dev)
-
-    dem = static["dem"].astype(np.float32)
-    dem_t = torch.tensor((dem - dem.mean()) / dem.std(), dtype=torch.float32, device=dev)[None, None]
-
-    modelo = Net().to(dev)
-    modelo.load_state_dict(torch.load(ruta_modelo, map_location=dev, weights_only=True))
-    modelo.eval()
-
+    modelos = cargar_modelos(
+        ruta_modelos=dir_modelos,
+        ruta_static=ruta_static,
+        ruta_stats=ruta_stats,
+    )
     chill_pct = dict(np.load(ruta_chill)) if ruta_chill.exists() else None
 
     return {
-        "dev": dev,
+        "dev": modelos["dev"],
         "static": static,
-        "mu_x": stats["mu_x"],
-        "sd_x": stats["sd_x"],
-        "clim_t": torch.tensor(stats["clim_all"], dtype=torch.float32, device=dev),
-        "asd_t": torch.tensor(stats["anom_sd"], dtype=torch.float32, device=dev),
-        "grid_t": grid_t,
-        "dem_t": dem_t,
-        "modelo": modelo,
+        "modelos": modelos,
         "chill_pct": chill_pct,
     }
 
 
 def predecir(Xw, times, recursos):
-    """Ejecuta el downscaling a 3 km usando los recursos ya cargados en memoria."""
-    dev = recursos["dev"]
-    Xn = torch.tensor((Xw - recursos["mu_x"]) / recursos["sd_x"], dtype=torch.float32, device=dev)
-    horas = torch.tensor([int(str(t)[-2:]) for t in times], dtype=torch.long, device=dev)
-
-    with torch.no_grad():
-        pred_norm = recursos["modelo"](Xn, horas.float(), recursos["grid_t"], recursos["dem_t"])
-        Y = (recursos["clim_t"][horas] + pred_norm * recursos["asd_t"]).cpu().numpy().astype(np.float32)
-    return Y
+    """Ejecuta el downscaling a 3 km usando el ensamble final -> (N, 70, 35, 4) float32."""
+    return _predecir_gaia(Xw, times, recursos["modelos"], bs=56)
 
 
 # ---------------------------------------------------------------------------

@@ -658,8 +658,8 @@ with contenido:
                 "como un factor que puede agravar el frío."
             )
             st.markdown(
-                "**Error en temperatura.** Pendiente de incorporar la métrica de validación "
-                "del modelo final."
+                "**Error de temperatura en validación (RMSE).** Aproximadamente 0,9 °C "
+                "(0,93 °C en V1 y 0,87 °C en V2)."
             )
 
         with st.container(key="alpaka_comparacion"):

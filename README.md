@@ -1,21 +1,21 @@
-# Ganado Protegido · Pronóstico Agroclimático a 3 km (GAIA Lab)
+# 🦙 Alpaka · Pronóstico agroclimático a 3 km (GAIA Lab)
 
-Sistema de alerta temprana y soporte a la decisión para criadores ganaderos altoandinos (Áncash, Perú). Combina pronósticos meteorológicos globales GFS (~27 km) con un modelo de *downscaling* neuronal a **3 km** para anticipar heladas nocturnas, orientar el pastoreo diurno y evaluar el riesgo de propagación de quemas.
+**Alpaka** es un sistema de alerta temprana y soporte a la decisión para criadores ganaderos altoandinos (Áncash, Perú). Combina pronósticos meteorológicos globales GFS (~27 km) con un modelo de *downscaling* neuronal a **3 km** para anticipar heladas nocturnas, orientar el pastoreo diurno y evaluar el riesgo de propagación de quemas.
 
-## Integrantes
+## 👥 Integrantes
 
 * Yeremi Alexander Camacho Solís
 * Gabriel Dimas Gordillo Rodríguez 
 * Joseph Alí Huamanyauri Hernández
 * Álvaro Rodrigo Ayon Chinga
 
-## Video de presentación
+## 🎥 Video de presentación
 
-* **Enlace:** Pendiente
+* **Enlace:** [https://youtu.be/E8-siMeDqGU](https://youtu.be/E8-siMeDqGU)
 
 ---
 
-## Requisitos previos
+## 📋 Requisitos previos
 
 * **Python 3.11 a 3.15** (las versiones fijadas en `requirements.txt` tienen instaladores para ese rango; con Python 3.10 no instalan). Para ver tu versión: `python --version`.
 * **Git**
@@ -23,7 +23,7 @@ Sistema de alerta temprana y soporte a la decisión para criadores ganaderos alt
 
 ---
 
-## Instalación paso a paso
+## ⚙️ Instalación paso a paso
 
 ### 1. Clonar el repositorio
 
@@ -81,7 +81,7 @@ GAIA-Lab/
 
 ---
 
-## Ejecutar la aplicación
+## 🚀 Ejecutar la aplicación
 
 Desde la raíz del repositorio (`GAIA-Lab`) y con el entorno virtual activo:
 
@@ -93,7 +93,7 @@ La interfaz se abrirá automáticamente en tu navegador en `http://localhost:850
 
 ---
 
-## Estructura del proyecto
+## 📁 Estructura del proyecto
 
 * `app/streamlit_app.py`: Interfaz web interactiva en Streamlit (tarjetas de decisión, comparación GFS vs. IA y mapas espaciales).
 * `app/modelo_gaia.py`: Carga e inferencia del ensamble neuronal final (`0.25 × Base + 0.25 × Residual + 0.50 × NetH`, 35 redes en `float32`).
